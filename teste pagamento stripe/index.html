@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teste Stripe</title>
+  <script src="https://js.stripe.com/v3/"></script>
+  <style>
+    body { font-family: sans-serif; padding: 20px; }
+    .product { margin-bottom: 10px; }
+    button { padding: 10px; margin-top: 10px; }
+    #card-element { padding: 12px; border: 1px solid #ccc; border-radius: 6px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+<h2>Produtos</h2>
+
+<div class="product">
+  Produto 1 - R$10
+  <button onclick="addProduct(1)">Comprar</button>
+</div>
+<div class="product">
+  Produto 2 - R$10
+  <button onclick="addProduct(2)">Comprar</button>
+</div>
+<div class="product">
+  Produto 3 - R$10
+  <button onclick="addProduct(3)">Comprar</button>
+</div>
+
+<h3>Total: R$<span id="total">0</span></h3>
+
+<h3>Dados do cartão</h3>
+<div id="card-element"></div>
+
+<button id="payButton">Pagar</button>
+
+<script>
+let total = 0;
+
+function addProduct(qty) {
+  total += 10;
+  document.getElementById('total').innerText = total;
+}
+
+// Sua public key do Stripe
+const stripe = Stripe('pk_test_51ScEVMFVTttmYlY5CZJc8FepubcHkdEL3VOWRHnKh6WuZkfpYREhBvRvsKKx2BA6Zg9FJHcIu0QB5smvxcqVouP300YWbEbOLo');
+
+// Stripe Elements
+const elements = stripe.elements();
+const cardElement = elements.create("card");
+cardElement.mount("#card-element");
+
+document.getElementById('payButton').addEventListener('click', async () => {
+  if(total === 0) {
+    alert('Adicione pelo menos 1 produto antes de pagar!');
+    return;
+  }
+
+  // Cria PaymentIntent via Netlify Function
+  const response = await fetch('/.netlify/functions/create-payment-intent', {
+    method: 'POST',
+    body: JSON.stringify({ amount: total * 100 }),
+  });
+
+  const data = await response.json();
+
+  if (data.clientSecret) {
+    const result = await stripe.confirmCardPayment(data.clientSecret, {
+      payment_method: {
+        card: cardElement,
+      }
+    });
+
+    if (result.error) {
+      alert("Erro: " + result.error.message);
+    } else if (result.paymentIntent && result.paymentIntent.status === 'succeeded') {
+      alert('Pagamento realizado com sucesso!');
+      total = 0;
+      document.getElementById('total').innerText = total;
+    }
+  } else {
+    alert('Erro: ' + data.error);
+  }
+});
+</script>
+
+</body>
+</html>
